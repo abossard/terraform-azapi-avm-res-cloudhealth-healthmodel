@@ -1,9 +1,14 @@
-mock_provider "azapi" {}
-mock_provider "modtm" {}
-mock_provider "random" {}
+mock_provider "azapi" {
+  mock_data "azapi_client_config" {
+    defaults = {
+      subscription_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000"
+    }
+  }
+}
 
 variables {
   enable_telemetry = false
+  location         = "eastus2"
   name             = "metric-availability"
   parent_id        = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-health/providers/Microsoft.CloudHealth/healthmodels/hm-test"
   signal_kind      = "AzureResourceMetric"
@@ -24,7 +29,7 @@ run "metric_definition" {
 
   variables {
     resource_types = {
-      cloudhealth_healthmodels_signaldefinitions = "Microsoft.CloudHealth/healthModels/signalDefinitions@2026-05-01-preview"
+      cloudhealth_healthmodels_signaldefinitions = "Microsoft.CloudHealth/healthModels/signalDefinitions@2026-11-01"
     }
   }
 
@@ -34,7 +39,7 @@ run "metric_definition" {
   }
 
   assert {
-    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels/signalDefinitions@2026-05-01-preview"
+    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels/signalDefinitions@2026-11-01"
     error_message = "The signal-definition resource type override must use its deterministic ARM-derived key."
   }
 
@@ -56,15 +61,39 @@ run "missing_metric_name" {
   ]
 }
 
+run "valid_refresh_interval" {
+  command = apply
+
+  variables {
+    refresh_interval = "PT2H"
+  }
+
+  assert {
+    condition     = azapi_resource.this.body.properties.refreshInterval == "PT2H"
+    error_message = "A supported refresh interval must reach the signal definition body."
+  }
+}
+
+run "invalid_refresh_interval" {
+  command = plan
+
+  variables {
+    refresh_interval = "PT3H"
+  }
+
+  expect_failures = [
+    var.refresh_interval,
+  ]
+}
+
 run "dynamic_unhealthy_rule" {
   command = apply
 
   variables {
     evaluation_rules = {
       unhealthy_rule = {
-        operator         = "Dynamic"
-        sensitivity      = "High"
-        look_back_window = "PT30M"
+        operator    = "Dynamic"
+        sensitivity = "High"
       }
     }
   }
@@ -73,9 +102,9 @@ run "dynamic_unhealthy_rule" {
     condition = (
       azapi_resource.this.body.properties.evaluationRules.unhealthyRule.operator == "Dynamic" &&
       azapi_resource.this.body.properties.evaluationRules.unhealthyRule.sensitivity == "High" &&
-      azapi_resource.this.body.properties.evaluationRules.unhealthyRule.lookBackWindow == "PT30M"
+      toset(keys(azapi_resource.this.body.properties.evaluationRules.unhealthyRule)) == toset(["operator", "sensitivity", "threshold"])
     )
-    error_message = "A valid unhealthy Dynamic rule must preserve its documented sensitivity and look-back window."
+    error_message = "A valid unhealthy Dynamic rule must preserve sensitivity and omit the removed look-back field."
   }
 }
 
@@ -86,6 +115,24 @@ run "dynamic_rule_missing_configuration" {
     evaluation_rules = {
       unhealthy_rule = {
         operator = "Dynamic"
+      }
+    }
+  }
+
+  expect_failures = [
+    var.evaluation_rules,
+  ]
+}
+
+run "dynamic_rule_rejects_threshold" {
+  command = plan
+
+  variables {
+    evaluation_rules = {
+      unhealthy_rule = {
+        operator    = "Dynamic"
+        sensitivity = "High"
+        threshold   = 99
       }
     }
   }
@@ -121,10 +168,9 @@ run "static_rule_rejects_dynamic_fields" {
   variables {
     evaluation_rules = {
       unhealthy_rule = {
-        operator         = "LessThan"
-        threshold        = 99
-        sensitivity      = "High"
-        look_back_window = "PT30M"
+        operator    = "LessThan"
+        threshold   = 99
+        sensitivity = "High"
       }
     }
   }
@@ -140,14 +186,25 @@ run "invalid_dynamic_rule_enums" {
   variables {
     evaluation_rules = {
       unhealthy_rule = {
-        operator         = "Dynamic"
-        sensitivity      = "Extreme"
-        look_back_window = "PT2H"
+        operator    = "Dynamic"
+        sensitivity = "Extreme"
       }
     }
   }
 
   expect_failures = [
     var.evaluation_rules,
+  ]
+}
+
+run "invalid_parent" {
+  command = plan
+
+  variables {
+    parent_id = "/subscriptions/invalid"
+  }
+
+  expect_failures = [
+    var.parent_id,
   ]
 }

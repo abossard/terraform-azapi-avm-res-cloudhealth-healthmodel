@@ -1,3 +1,5 @@
 # Complete example
 
-Creates example-only dependencies and demonstrates a user-assigned identity, caller-owned Reader authorization at the monitored scope, Resource Health, varied metric thresholds, reusable signals, entity alerts, a relationship, health-model role assignments, diagnostics, tags, and a lock. No caller inputs are required.
+This example creates support resources and a health model with common module features.
+It includes identity, authorization, signals, alerts, a relationship, diagnostics, and a lock.
+The example does not need caller inputs.

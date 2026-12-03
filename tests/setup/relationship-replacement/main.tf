@@ -22,7 +22,7 @@ resource "azapi_resource" "health_model" {
   location  = var.location
   name      = "hm-rel-${random_string.suffix.result}"
   parent_id = azapi_resource.resource_group.id
-  type      = "Microsoft.CloudHealth/healthmodels@2026-05-01-preview"
+  type      = "Microsoft.CloudHealth/healthmodels@2026-11-01"
   body = {
     properties = {}
   }
@@ -38,7 +38,7 @@ resource "azapi_resource" "entity" {
 
   name      = each.value
   parent_id = azapi_resource.health_model.id
-  type      = "Microsoft.CloudHealth/healthmodels/entities@2026-05-01-preview"
+  type      = "Microsoft.CloudHealth/healthmodels/entities@2026-11-01"
   body = {
     properties = {
       displayName = each.value

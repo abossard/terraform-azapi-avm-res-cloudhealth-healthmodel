@@ -1,15 +1,13 @@
 locals {
   degraded_rule = var.evaluation_rules.degraded_rule == null ? null : {
-    lookBackWindow = var.evaluation_rules.degraded_rule.look_back_window
-    operator       = var.evaluation_rules.degraded_rule.operator
-    sensitivity    = var.evaluation_rules.degraded_rule.sensitivity
-    threshold      = var.evaluation_rules.degraded_rule.threshold
+    operator    = var.evaluation_rules.degraded_rule.operator
+    sensitivity = var.evaluation_rules.degraded_rule.sensitivity
+    threshold   = var.evaluation_rules.degraded_rule.threshold
   }
   unhealthy_rule = {
-    lookBackWindow = var.evaluation_rules.unhealthy_rule.look_back_window
-    operator       = var.evaluation_rules.unhealthy_rule.operator
-    sensitivity    = var.evaluation_rules.unhealthy_rule.sensitivity
-    threshold      = var.evaluation_rules.unhealthy_rule.threshold
+    operator    = var.evaluation_rules.unhealthy_rule.operator
+    sensitivity = var.evaluation_rules.unhealthy_rule.sensitivity
+    threshold   = var.evaluation_rules.unhealthy_rule.threshold
   }
   properties = merge(
     {

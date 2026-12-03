@@ -1,44 +1,26 @@
 terraform {
-  required_version = ">= 1.9, < 2.0"
+  required_version = ">= 1.11.0, < 2.0.0"
 
   required_providers {
     azapi = {
       source  = "Azure/azapi"
-      version = "~> 2.4, < 3.0"
-    }
-    external = {
-      source  = "hashicorp/external"
-      version = "~> 2.3"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
+      version = "~> 2.14, < 3.0"
     }
   }
 }
 
 provider "azapi" {}
 
-data "external" "subscription" {
-  program = ["sh", "-c", "az account show --query id --output tsv 2>/dev/null | tail -n 1 | jq -R '{subscription_id: .}'"]
-}
+data "azapi_client_config" "current" {}
 
 locals {
-  subscription_resource_id = "/subscriptions/${data.external.subscription.result.subscription_id}"
-}
-
-resource "random_string" "suffix" {
-  length  = 6
-  lower   = true
-  numeric = true
-  special = false
-  upper   = false
+  name_suffix = var.name_suffix == null ? substr(sha1("${data.azapi_client_config.current.subscription_id}:model-of-models"), 0, 6) : var.name_suffix
 }
 
 resource "azapi_resource" "resource_group" {
   location  = "centralus"
-  name      = "rg-hm-models-${random_string.suffix.result}"
-  parent_id = local.subscription_resource_id
+  name      = "rg-hm-models-${local.name_suffix}"
+  parent_id = data.azapi_client_config.current.subscription_resource_id
   type      = "Microsoft.Resources/resourceGroups@2024-11-01"
   body = {
     properties = {}
@@ -50,26 +32,24 @@ module "child" {
   source = "../.."
 
   location         = azapi_resource.resource_group.location
-  name             = "hm-child-${random_string.suffix.result}"
+  name             = "hm-child-${local.name_suffix}"
   parent_id        = azapi_resource.resource_group.id
-  enable_telemetry = false
+  enable_telemetry = var.enable_telemetry
 }
 
 module "parent" {
   source = "../.."
 
   location  = azapi_resource.resource_group.location
-  name      = "hm-parent-${random_string.suffix.result}"
+  name      = "hm-parent-${local.name_suffix}"
   parent_id = azapi_resource.resource_group.id
-  managed_identities = {
-    system_assigned = true
-  }
   authentication_settings = {
     system = {
       name                  = "auth-system"
       managed_identity_name = "SystemAssigned"
     }
   }
+  enable_telemetry = var.enable_telemetry
   entities = {
     embedded_child = {
       name         = "embedded-child"
@@ -82,12 +62,14 @@ module "parent" {
       }
     }
   }
+  managed_identities = {
+    system_assigned = true
+  }
   relationships = {
     root_child = {
       name               = "root-child"
-      parent_entity_name = "hm-parent-${random_string.suffix.result}"
+      parent_entity_name = "hm-parent-${local.name_suffix}"
       child_entity_name  = "embedded-child"
     }
   }
-  enable_telemetry = false
 }

@@ -1,5 +1,4 @@
 # Entity submodule
 
-> **Preview:** This submodule manages `Microsoft.CloudHealth/healthmodels/entities@2026-05-01-preview`.
-
-Creates one typed health model entity, including Azure metric, PromQL, KQL, Resource Health, dependency, alert, and embedded-health-model configuration.
+This submodule creates one health model entity with CloudHealth `2026-11-01`.
+It maps signals, alerts, dependencies, and signal aggregation groups to the stable schema.

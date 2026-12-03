@@ -1,6 +1,6 @@
 module "avm_interfaces" {
   source  = "Azure/avm-utl-interfaces/azure"
-  version = "0.6.0"
+  version = "0.10.1"
 
   diagnostic_settings = {
     for key, setting in var.diagnostic_settings :
@@ -9,6 +9,7 @@ module "avm_interfaces" {
     })
   }
   enable_telemetry                          = var.enable_telemetry
+  location                                  = var.location
   lock                                      = var.lock
   managed_identities                        = var.managed_identities
   role_assignment_definition_lookup_enabled = true
@@ -23,16 +24,12 @@ resource "azapi_resource" "lock" {
   parent_id              = azapi_resource.this.id
   type                   = var.resource_types.authorization_locks
   body                   = module.avm_interfaces.lock_azapi.body
-  create_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  delete_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  read_headers           = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  replace_triggers_refs  = []
+  ignore_body_changes    = length(var.ignore_body_changes.authorization_locks) > 0 ? var.ignore_body_changes.authorization_locks : null
   response_export_values = []
   retry                  = var.retry
-  update_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
 
   dynamic "timeouts" {
-    for_each = var.timeouts == null ? {} : { this = var.timeouts }
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
       create = timeouts.value.create
@@ -57,13 +54,11 @@ resource "azapi_resource" "lock" {
 resource "azapi_resource" "role_assignment" {
   for_each = module.avm_interfaces.role_assignments_azapi
 
-  name           = each.value.name
-  parent_id      = azapi_resource.this.id
-  type           = var.resource_types.authorization_role_assignments
-  body           = each.value.body
-  create_headers = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  delete_headers = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  read_headers   = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
+  name                = each.value.name
+  parent_id           = azapi_resource.this.id
+  type                = var.resource_types.authorization_role_assignments
+  body                = each.value.body
+  ignore_body_changes = length(var.ignore_body_changes.authorization_role_assignments) > 0 ? var.ignore_body_changes.authorization_role_assignments : null
   replace_triggers_refs = [
     "properties.principalId",
     "properties.roleDefinitionId",
@@ -75,10 +70,9 @@ resource "azapi_resource" "role_assignment" {
   ]
   response_export_values = []
   retry                  = var.retry
-  update_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
 
   dynamic "timeouts" {
-    for_each = var.timeouts == null ? {} : { this = var.timeouts }
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
       create = timeouts.value.create
@@ -96,8 +90,7 @@ resource "azapi_resource" "diagnostic_setting" {
   parent_id            = azapi_resource.this.id
   type                 = var.resource_types.insights_diagnostic_settings
   body                 = each.value.body
-  create_headers       = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  delete_headers       = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
+  ignore_body_changes  = length(var.ignore_body_changes.insights_diagnostic_settings) > 0 ? var.ignore_body_changes.insights_diagnostic_settings : null
   ignore_null_property = true
   ignore_other_items_in_list = [
     "properties.logs",
@@ -107,15 +100,12 @@ resource "azapi_resource" "diagnostic_setting" {
     "properties.logs"    = "category, categoryGroup"
     "properties.metrics" = "category"
   }
-  read_headers              = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  replace_triggers_refs     = []
   response_export_values    = []
   retry                     = var.retry
   schema_validation_enabled = false
-  update_headers            = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
 
   dynamic "timeouts" {
-    for_each = var.timeouts == null ? {} : { this = var.timeouts }
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
       create = timeouts.value.create

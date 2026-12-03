@@ -1,6 +1,4 @@
 provider "azapi" {}
-provider "modtm" {}
-provider "random" {}
 
 variables {
   enable_telemetry = false

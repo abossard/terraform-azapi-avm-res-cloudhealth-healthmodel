@@ -5,17 +5,13 @@ resource "azapi_resource" "this" {
   body = {
     properties = local.properties
   }
-  create_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  delete_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
+  ignore_body_changes    = length(var.ignore_body_changes.cloudhealth_healthmodels_signaldefinitions) > 0 ? var.ignore_body_changes.cloudhealth_healthmodels_signaldefinitions : null
   ignore_null_property   = true
-  read_headers           = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  replace_triggers_refs  = []
   response_export_values = []
   retry                  = var.retry
-  update_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
 
   dynamic "timeouts" {
-    for_each = var.timeouts == null ? {} : { this = var.timeouts }
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
       create = timeouts.value.create
@@ -26,6 +22,30 @@ resource "azapi_resource" "this" {
   }
 
   lifecycle {
+    precondition {
+      condition = (
+        (var.evaluation_rules.degraded_rule == null || var.evaluation_rules.degraded_rule.operator != "Dynamic") &&
+        alltrue([
+          for rule in concat(
+            var.evaluation_rules.degraded_rule == null ? [] : [var.evaluation_rules.degraded_rule],
+            [var.evaluation_rules.unhealthy_rule],
+            ) : rule.operator == "Dynamic" ? (
+            rule.sensitivity != null &&
+            rule.threshold == null &&
+            try(contains(["Low", "Medium", "High"], rule.sensitivity), false)
+            ) : (
+            rule.sensitivity == null
+          )
+        ])
+      )
+      error_message = "Dynamic rules are valid only for unhealthy evaluation, require sensitivity, and must omit threshold; static rules must omit sensitivity."
+    }
+
+    precondition {
+      condition     = contains(["PT1M", "PT5M", "PT10M", "PT15M", "PT30M", "PT1H", "PT2H"], var.refresh_interval)
+      error_message = "refresh_interval must be PT1M, PT5M, PT10M, PT15M, PT30M, PT1H, or PT2H."
+    }
+
     precondition {
       condition = var.signal_kind == "AzureResourceMetric" ? (
         var.metric_namespace != null &&

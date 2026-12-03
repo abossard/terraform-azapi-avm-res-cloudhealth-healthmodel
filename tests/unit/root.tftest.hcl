@@ -13,8 +13,9 @@ mock_provider "azapi" {
 
   mock_data "azapi_client_config" {
     defaults = {
-      subscription_id = "00000000-0000-0000-0000-000000000000"
-      tenant_id       = "22222222-2222-2222-2222-222222222222"
+      subscription_id          = "00000000-0000-0000-0000-000000000000"
+      subscription_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000"
+      tenant_id                = "22222222-2222-2222-2222-222222222222"
     }
   }
 
@@ -26,9 +27,6 @@ mock_provider "azapi" {
     }
   }
 }
-
-mock_provider "modtm" {}
-mock_provider "random" {}
 
 variables {
   enable_telemetry = false
@@ -51,6 +49,13 @@ run "root_resource" {
       environment = "test"
       workload    = "health"
     }
+    root_entity = {
+      signal_aggregation_groups = [{
+        name             = "root-signals"
+        aggregation_type = "BestOf"
+        members          = ["availability"]
+      }]
+    }
   }
 
   assert {
@@ -59,8 +64,8 @@ run "root_resource" {
   }
 
   assert {
-    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthmodels@2026-05-01-preview"
-    error_message = "The health model must use the tested preview resource type."
+    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthmodels@2026-11-01"
+    error_message = "The health model must use the stable resource type."
   }
 
   assert {
@@ -89,12 +94,16 @@ run "root_resource" {
   }
 
   assert {
-    condition     = length(azapi_resource.this.replace_triggers_refs) == 0
+    condition     = try(length(azapi_resource.this.replace_triggers_refs), 0) == 0
     error_message = "The primary resource has no immutable body properties requiring replacement."
   }
 
   assert {
-    condition     = endswith(azapi_update_resource.root_entity.resource_id, "/entities/${var.name}") && azapi_update_resource.root_entity.body.properties.signalGroups.dependencies.aggregationType == "WorstOf"
+    condition = (
+      endswith(azapi_update_resource.root_entity.resource_id, "/entities/${var.name}") &&
+      azapi_update_resource.root_entity.body.properties.signalGroups.dependencies.aggregationType == "WorstOf" &&
+      azapi_update_resource.root_entity.body.properties.signalAggregationGroups[0].aggregationType == "BestOf"
+    )
     error_message = "The managed root entity must use the model name and default to WorstOf dependency aggregation."
   }
 
@@ -362,9 +371,8 @@ run "rich_typed_model" {
                 refresh_interval  = "PT15M"
                 evaluation_rules = {
                   unhealthy_rule = {
-                    operator         = "Dynamic"
-                    sensitivity      = "Medium"
-                    look_back_window = "PT15M"
+                    operator    = "Dynamic"
+                    sensitivity = "Medium"
                   }
                 }
               }
@@ -749,32 +757,32 @@ run "resource_type_overrides_cascade" {
       }
     }
     resource_types = {
-      cloudhealth_healthmodels = "Microsoft.CloudHealth/healthModels@2026-05-01-preview"
+      cloudhealth_healthmodels = "Microsoft.CloudHealth/healthModels@2026-11-01"
       cloudhealth_healthmodels_authenticationsettings = {
-        cloudhealth_healthmodels_authenticationsettings = "Microsoft.CloudHealth/healthModels/authenticationSettings@2026-05-01-preview"
+        cloudhealth_healthmodels_authenticationsettings = "Microsoft.CloudHealth/healthModels/authenticationSettings@2026-11-01"
       }
       cloudhealth_healthmodels_entities = {
-        cloudhealth_healthmodels_entities = "Microsoft.CloudHealth/healthModels/entities@2026-05-01-preview"
+        cloudhealth_healthmodels_entities = "Microsoft.CloudHealth/healthModels/entities@2026-11-01"
       }
       cloudhealth_healthmodels_signaldefinitions = {
-        cloudhealth_healthmodels_signaldefinitions = "Microsoft.CloudHealth/healthModels/signalDefinitions@2026-05-01-preview"
+        cloudhealth_healthmodels_signaldefinitions = "Microsoft.CloudHealth/healthModels/signalDefinitions@2026-11-01"
       }
       cloudhealth_healthmodels_relationships = {
-        cloudhealth_healthmodels_relationships = "Microsoft.CloudHealth/healthModels/relationships@2026-05-01-preview"
+        cloudhealth_healthmodels_relationships = "Microsoft.CloudHealth/healthModels/relationships@2026-11-01"
       }
       cloudhealth_healthmodels_discoveryrules = {
-        cloudhealth_healthmodels_discoveryrules = "Microsoft.CloudHealth/healthModels/discoveryRules@2026-05-01-preview"
+        cloudhealth_healthmodels_discoveryrules = "Microsoft.CloudHealth/healthModels/discoveryRules@2026-11-01"
       }
     }
   }
 
   assert {
-    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels@2026-05-01-preview"
+    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels@2026-11-01"
     error_message = "The root resource type override must use the deterministic ARM-derived key."
   }
 
   assert {
-    condition     = azapi_update_resource.root_entity.type == "Microsoft.CloudHealth/healthModels/entities@2026-05-01-preview"
+    condition     = azapi_update_resource.root_entity.type == "Microsoft.CloudHealth/healthModels/entities@2026-11-01"
     error_message = "The root entity must use the entity submodule's nested resource type slot."
   }
 
@@ -921,10 +929,9 @@ run "static_rule_rejects_dynamic_fields" {
         time_grain       = "PT5M"
         evaluation_rules = {
           unhealthy_rule = {
-            operator         = "LessThan"
-            threshold        = 99
-            sensitivity      = "High"
-            look_back_window = "PT30M"
+            operator    = "LessThan"
+            threshold   = 99
+            sensitivity = "High"
           }
         }
       }
@@ -950,9 +957,8 @@ run "invalid_dynamic_rule_enums" {
         time_grain       = "PT5M"
         evaluation_rules = {
           unhealthy_rule = {
-            operator         = "Dynamic"
-            sensitivity      = "Extreme"
-            look_back_window = "PT2H"
+            operator    = "Dynamic"
+            sensitivity = "Extreme"
           }
         }
       }

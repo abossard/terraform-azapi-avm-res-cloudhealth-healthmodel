@@ -1,6 +1,4 @@
 provider "azapi" {}
-provider "modtm" {}
-provider "random" {}
 
 variables {
   enable_telemetry = false
@@ -89,4 +87,26 @@ run "degraded_dynamic_rule_requires_configuration" {
   expect_failures = [
     azapi_resource.this,
   ]
+}
+
+run "signal_aggregation_groups_schema" {
+  command = plan
+
+  variables {
+    entities = {
+      workload = {
+        name = "workload"
+        signal_aggregation_groups = [{
+          name             = "availability-group"
+          aggregation_type = "BestOf"
+          members          = ["availability"]
+        }]
+      }
+    }
+  }
+
+  assert {
+    condition     = length(module.entity) == 1
+    error_message = "The stable AzAPI schema must accept entity signal aggregation groups."
+  }
 }

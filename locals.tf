@@ -28,6 +28,20 @@ locals {
     var.root_entity.dependencies.unhealthy_threshold == null ? {} : { unhealthyThreshold = var.root_entity.dependencies.unhealthy_threshold },
     var.root_entity.dependencies.unit == null ? {} : { unit = var.root_entity.dependencies.unit },
   )
+  root_entity_signal_aggregation_groups = [
+    for group in var.root_entity.signal_aggregation_groups : merge(
+      {
+        aggregationType = group.aggregation_type
+        ignoreUnknown   = group.ignore_unknown
+        members         = group.members
+        name            = group.name
+      },
+      group.display_name == null ? {} : { displayName = group.display_name },
+      group.degraded_threshold == null ? {} : { degradedThreshold = group.degraded_threshold },
+      group.unhealthy_threshold == null ? {} : { unhealthyThreshold = group.unhealthy_threshold },
+      group.unit == null ? {} : { unit = group.unit },
+    )
+  ]
   root_entity_properties = merge(
     {
       displayName = coalesce(var.root_entity.display_name, var.name)
@@ -51,6 +65,9 @@ locals {
     var.root_entity.health_objective == null ? {} : { healthObjective = var.root_entity.health_objective },
     var.root_entity.tags == null ? {} : { tags = var.root_entity.tags },
     length(keys(local.root_entity_alerts)) == 0 ? {} : { alerts = local.root_entity_alerts },
+    length(local.root_entity_signal_aggregation_groups) == 0 ? {} : {
+      signalAggregationGroups = local.root_entity_signal_aggregation_groups
+    },
   )
   managed_identity = var.managed_identities.system_assigned || length(var.managed_identities.user_assigned_resource_ids) > 0 ? {
     type = var.managed_identities.system_assigned && length(var.managed_identities.user_assigned_resource_ids) > 0 ? "SystemAssigned, UserAssigned" : (
@@ -189,12 +206,10 @@ locals {
     evaluation.rule.operator == "Dynamic" ? (
       evaluation.is_unhealthy &&
       evaluation.rule.sensitivity != null &&
-      evaluation.rule.look_back_window != null &&
-      try(contains(["Low", "Medium", "High"], evaluation.rule.sensitivity), false) &&
-      try(contains(["PT5M", "PT15M", "PT30M", "PT1H"], evaluation.rule.look_back_window), false)
+      evaluation.rule.threshold == null &&
+      try(contains(["Low", "Medium", "High"], evaluation.rule.sensitivity), false)
       ) : (
-      evaluation.rule.sensitivity == null &&
-      evaluation.rule.look_back_window == null
+      evaluation.rule.sensitivity == null
     )
   ])
 }

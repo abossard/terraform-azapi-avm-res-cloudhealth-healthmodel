@@ -1,52 +1,17 @@
-variable "name" {
-  type        = string
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The signal definition name."
-  nullable    = false
-
-  validation {
-    condition     = can(regex("^[a-zA-Z0-9][a-zA-Z0-9-]{1,258}[a-zA-Z0-9]$", var.name))
-    error_message = "`name` must be 3-260 alphanumeric or hyphen characters and start and end with an alphanumeric character."
-  }
-}
-
-variable "parent_id" {
-  type        = string
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The parent health model resource ID."
-  nullable    = false
-
-  validation {
-    condition     = can(provider::azapi::parse_resource_id("Microsoft.CloudHealth/healthmodels", var.parent_id))
-    error_message = "`parent_id` must be a valid CloudHealth health model resource ID."
-  }
-}
-
-variable "signal_kind" {
-  type        = string
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The signal kind."
-  nullable    = false
-
-  validation {
-    condition     = contains(["AzureResourceMetric", "PrometheusMetricsQuery", "LogAnalyticsQuery"], var.signal_kind)
-    error_message = "`signal_kind` must be `AzureResourceMetric`, `PrometheusMetricsQuery`, or `LogAnalyticsQuery`."
-  }
-}
-
 variable "evaluation_rules" {
   type = object({
     degraded_rule = optional(object({
-      operator         = string
-      threshold        = optional(number)
-      sensitivity      = optional(string)
-      look_back_window = optional(string)
+      operator    = string
+      threshold   = optional(number)
+      sensitivity = optional(string)
     }))
     unhealthy_rule = object({
-      operator         = string
-      threshold        = optional(number)
-      sensitivity      = optional(string)
-      look_back_window = optional(string)
+      operator    = string
+      threshold   = optional(number)
+      sensitivity = optional(string)
     })
   })
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Static or dynamic degraded and unhealthy evaluation rules."
+  description = "Static or dynamic degraded and unhealthy evaluation rules."
   nullable    = false
 
   validation {
@@ -69,63 +34,53 @@ variable "evaluation_rules" {
         [var.evaluation_rules.unhealthy_rule],
         ) : rule.operator == "Dynamic" ? (
         rule.sensitivity != null &&
-        rule.look_back_window != null &&
-        try(contains(["Low", "Medium", "High"], rule.sensitivity), false) &&
-        try(contains(["PT5M", "PT15M", "PT30M", "PT1H"], rule.look_back_window), false)
+        rule.threshold == null &&
+        try(contains(["Low", "Medium", "High"], rule.sensitivity), false)
         ) : (
-        rule.sensitivity == null &&
-        rule.look_back_window == null
+        rule.sensitivity == null
       )
     ])
-    error_message = "Dynamic rules require `sensitivity` (`Low`, `Medium`, or `High`) and `look_back_window` (`PT5M`, `PT15M`, `PT30M`, or `PT1H`); static rules must omit both fields."
+    error_message = "Dynamic rules require `sensitivity` (`Low`, `Medium`, or `High`) and must omit `threshold`; static rules must omit `sensitivity`."
   }
 }
 
-variable "display_name" {
+variable "name" {
   type        = string
-  default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The display name."
-}
-
-variable "refresh_interval" {
-  type        = string
-  default     = "PT1M"
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The signal evaluation interval."
+  description = "The signal definition name."
+  nullable    = false
 
   validation {
-    condition     = contains(["PT1M", "PT5M", "PT10M", "PT15M", "PT30M", "PT1H", "PT2H"], var.refresh_interval)
-    error_message = "`refresh_interval` must be supported by the CloudHealth API."
+    condition     = can(regex("^[a-zA-Z0-9][a-zA-Z0-9-]{1,258}[a-zA-Z0-9]$", var.name))
+    error_message = "`name` must be 3-260 alphanumeric or hyphen characters and start and end with an alphanumeric character."
   }
 }
 
-variable "tags" {
-  type        = map(string)
-  default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Tags stored in signal definition properties."
+variable "parent_id" {
+  type        = string
+  description = "The parent health model resource ID."
+  nullable    = false
+
+  validation {
+    condition     = can(provider::azapi::parse_resource_id("Microsoft.CloudHealth/healthmodels", var.parent_id))
+    error_message = "`parent_id` must be a valid CloudHealth health model resource ID."
+  }
 }
 
-variable "data_unit" {
+variable "signal_kind" {
   type        = string
-  default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The signal result unit."
-}
+  description = "The signal kind."
+  nullable    = false
 
-variable "metric_namespace" {
-  type        = string
-  default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The Azure metric namespace."
-}
-
-variable "metric_name" {
-  type        = string
-  default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The Azure metric name."
+  validation {
+    condition     = contains(["AzureResourceMetric", "PrometheusMetricsQuery", "LogAnalyticsQuery"], var.signal_kind)
+    error_message = "`signal_kind` must be `AzureResourceMetric`, `PrometheusMetricsQuery`, or `LogAnalyticsQuery`."
+  }
 }
 
 variable "aggregation_type" {
   type        = string
   default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The Azure metric aggregation type."
+  description = "The Azure metric aggregation type."
 
   validation {
     condition     = var.aggregation_type == null || contains(["None", "Average", "Count", "Minimum", "Maximum", "Total"], var.aggregation_type)
@@ -133,48 +88,99 @@ variable "aggregation_type" {
   }
 }
 
+variable "data_unit" {
+  type        = string
+  default     = null
+  description = "The signal result unit."
+}
+
 variable "dimension_filter" {
   type        = string
   default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. An optional Azure metric dimension filter."
+  description = "An optional Azure metric dimension filter."
 }
 
-variable "query_text" {
+variable "display_name" {
   type        = string
   default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. PromQL or KQL query text."
-}
-
-variable "time_grain" {
-  type        = string
-  default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The signal time grain."
-}
-
-variable "value_column_name" {
-  type        = string
-  default     = null
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The numeric KQL result column to evaluate."
+  description = "The display name."
 }
 
 variable "enable_telemetry" {
   type        = bool
   default     = true
-  description = "Controls whether telemetry is enabled."
+  description = <<DESCRIPTION
+This variable controls whether or not telemetry is enabled for the module.
+For more information see <https://aka.ms/avm/telemetryinfo>.
+If it is set to false, then no telemetry will be collected.
+DESCRIPTION
   nullable    = false
+}
+
+variable "ignore_body_changes" {
+  type = object({
+    cloudhealth_healthmodels_signaldefinitions = optional(list(string), [])
+  })
+  default     = {}
+  description = <<DESCRIPTION
+Body-relative paths to ignore on the signal definition. Paths use dot notation.
+The provider applies these private changes after apply. Remove a path to send the
+value to Azure.
+DESCRIPTION
+  nullable    = false
+}
+
+variable "location" {
+  type        = string
+  default     = null
+  description = "The Azure region for the telemetry deployment."
+
+  validation {
+    condition     = !var.enable_telemetry || var.location != null
+    error_message = "The location must not be null when telemetry is enabled."
+  }
+}
+
+variable "metric_name" {
+  type        = string
+  default     = null
+  description = "The Azure metric name."
+}
+
+variable "metric_namespace" {
+  type        = string
+  default     = null
+  description = "The Azure metric namespace."
+}
+
+variable "query_text" {
+  type        = string
+  default     = null
+  description = "PromQL or KQL query text."
+}
+
+variable "refresh_interval" {
+  type        = string
+  default     = "PT1M"
+  description = "The signal evaluation interval."
+
+  validation {
+    condition     = contains(["PT1M", "PT5M", "PT10M", "PT15M", "PT30M", "PT1H", "PT2H"], var.refresh_interval)
+    error_message = "`refresh_interval` must be supported by the CloudHealth API."
+  }
 }
 
 variable "resource_types" {
   type = object({
-    cloudhealth_healthmodels_signaldefinitions = optional(string, "Microsoft.CloudHealth/healthmodels/signaldefinitions@2026-05-01-preview")
+    cloudhealth_healthmodels_signaldefinitions = optional(string, "Microsoft.CloudHealth/healthmodels/signaldefinitions@2026-11-01")
   })
   default     = {}
-  nullable    = false
   description = <<DESCRIPTION
-THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Override the AzAPI resource type and API version used by this submodule.
+Override the AzAPI resource type and API version used by this submodule.
 
 - `cloudhealth_healthmodels_signaldefinitions` - The signal definition resource managed by this submodule.
 DESCRIPTION
+  nullable    = false
 }
 
 variable "retry" {
@@ -184,8 +190,19 @@ variable "retry" {
     max_interval_seconds = optional(number, 60)
   })
   default     = {}
-  description = "Retry configuration applied to the AzAPI resource. By default, only `ScopeLocked` is retried at 15-second intervals up to 60 seconds while Azure propagates management-lock removal."
-  nullable    = false
+  description = "Retry configuration for the AzAPI resource. By default, AzAPI retries only `ScopeLocked` at 15-second intervals up to 60 seconds while Azure propagates management-lock removal."
+}
+
+variable "tags" {
+  type        = map(string)
+  default     = null
+  description = "Tags stored in signal definition properties."
+}
+
+variable "time_grain" {
+  type        = string
+  default     = null
+  description = "The signal time grain."
 }
 
 variable "timeouts" {
@@ -196,5 +213,11 @@ variable "timeouts" {
     delete = optional(string)
   })
   default     = null
-  description = "Per-operation timeouts applied to the AzAPI resource."
+  description = "Operation timeouts for the AzAPI resource."
+}
+
+variable "value_column_name" {
+  type        = string
+  default     = null
+  description = "The numeric KQL result column to evaluate."
 }

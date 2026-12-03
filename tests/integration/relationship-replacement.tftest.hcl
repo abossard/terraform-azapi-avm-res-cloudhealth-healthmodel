@@ -1,6 +1,4 @@
 provider "azapi" {}
-provider "modtm" {}
-provider "random" {}
 
 run "setup" {
   module {
@@ -20,6 +18,7 @@ run "initial_relationship" {
   variables {
     child_entity_name  = run.setup.child_entity_names[0]
     enable_telemetry   = false
+    location           = "centralus"
     name               = "root-child"
     parent_entity_name = run.setup.health_model_name
     parent_id          = run.setup.health_model_id
@@ -36,6 +35,7 @@ run "endpoint_change_replaces_relationship" {
   variables {
     child_entity_name  = run.setup.child_entity_names[1]
     enable_telemetry   = false
+    location           = "centralus"
     name               = "root-child"
     parent_entity_name = run.setup.health_model_name
     parent_id          = run.setup.health_model_id

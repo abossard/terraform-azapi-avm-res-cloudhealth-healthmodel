@@ -11,12 +11,12 @@ readonly output="$(
 )"
 
 readonly expected_types=(
-  'Microsoft.CloudHealth/healthModels@2026-05-01-preview'
-  'Microsoft.CloudHealth/healthModels/authenticationSettings@2026-05-01-preview'
-  'Microsoft.CloudHealth/healthModels/discoveryRules@2026-05-01-preview'
-  'Microsoft.CloudHealth/healthModels/entities@2026-05-01-preview'
-  'Microsoft.CloudHealth/healthModels/relationships@2026-05-01-preview'
-  'Microsoft.CloudHealth/healthModels/signalDefinitions@2026-05-01-preview'
+  'Microsoft.CloudHealth/healthModels@2026-11-01'
+  'Microsoft.CloudHealth/healthModels/authenticationSettings@2026-11-01'
+  'Microsoft.CloudHealth/healthModels/discoveryRules@2026-11-01'
+  'Microsoft.CloudHealth/healthModels/entities@2026-11-01'
+  'Microsoft.CloudHealth/healthModels/relationships@2026-11-01'
+  'Microsoft.CloudHealth/healthModels/signalDefinitions@2026-11-01'
 )
 
 for expected_type in "${expected_types[@]}"; do

@@ -1,5 +1,3 @@
 # Relationship submodule
 
-> **Preview:** This submodule manages `Microsoft.CloudHealth/healthmodels/relationships@2026-05-01-preview`.
-
-Creates one parent-to-child relationship between declared health model entities.
+This submodule creates one parent-to-child entity relationship with CloudHealth `2026-11-01`.

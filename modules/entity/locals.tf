@@ -19,18 +19,16 @@ locals {
           evaluationRules = merge(
             signal.evaluation_rules.degraded_rule == null ? {} : {
               degradedRule = {
-                lookBackWindow = signal.evaluation_rules.degraded_rule.look_back_window
-                operator       = signal.evaluation_rules.degraded_rule.operator
-                sensitivity    = signal.evaluation_rules.degraded_rule.sensitivity
-                threshold      = signal.evaluation_rules.degraded_rule.threshold
+                operator    = signal.evaluation_rules.degraded_rule.operator
+                sensitivity = signal.evaluation_rules.degraded_rule.sensitivity
+                threshold   = signal.evaluation_rules.degraded_rule.threshold
               }
             },
             {
               unhealthyRule = {
-                lookBackWindow = signal.evaluation_rules.unhealthy_rule.look_back_window
-                operator       = signal.evaluation_rules.unhealthy_rule.operator
-                sensitivity    = signal.evaluation_rules.unhealthy_rule.sensitivity
-                threshold      = signal.evaluation_rules.unhealthy_rule.threshold
+                operator    = signal.evaluation_rules.unhealthy_rule.operator
+                sensitivity = signal.evaluation_rules.unhealthy_rule.sensitivity
+                threshold   = signal.evaluation_rules.unhealthy_rule.threshold
               }
             },
           )
@@ -55,18 +53,16 @@ locals {
           evaluationRules = merge(
             signal.evaluation_rules.degraded_rule == null ? {} : {
               degradedRule = {
-                lookBackWindow = signal.evaluation_rules.degraded_rule.look_back_window
-                operator       = signal.evaluation_rules.degraded_rule.operator
-                sensitivity    = signal.evaluation_rules.degraded_rule.sensitivity
-                threshold      = signal.evaluation_rules.degraded_rule.threshold
+                operator    = signal.evaluation_rules.degraded_rule.operator
+                sensitivity = signal.evaluation_rules.degraded_rule.sensitivity
+                threshold   = signal.evaluation_rules.degraded_rule.threshold
               }
             },
             {
               unhealthyRule = {
-                lookBackWindow = signal.evaluation_rules.unhealthy_rule.look_back_window
-                operator       = signal.evaluation_rules.unhealthy_rule.operator
-                sensitivity    = signal.evaluation_rules.unhealthy_rule.sensitivity
-                threshold      = signal.evaluation_rules.unhealthy_rule.threshold
+                operator    = signal.evaluation_rules.unhealthy_rule.operator
+                sensitivity = signal.evaluation_rules.unhealthy_rule.sensitivity
+                threshold   = signal.evaluation_rules.unhealthy_rule.threshold
               }
             },
           )
@@ -92,18 +88,16 @@ locals {
           evaluationRules = merge(
             signal.evaluation_rules.degraded_rule == null ? {} : {
               degradedRule = {
-                lookBackWindow = signal.evaluation_rules.degraded_rule.look_back_window
-                operator       = signal.evaluation_rules.degraded_rule.operator
-                sensitivity    = signal.evaluation_rules.degraded_rule.sensitivity
-                threshold      = signal.evaluation_rules.degraded_rule.threshold
+                operator    = signal.evaluation_rules.degraded_rule.operator
+                sensitivity = signal.evaluation_rules.degraded_rule.sensitivity
+                threshold   = signal.evaluation_rules.degraded_rule.threshold
               }
             },
             {
               unhealthyRule = {
-                lookBackWindow = signal.evaluation_rules.unhealthy_rule.look_back_window
-                operator       = signal.evaluation_rules.unhealthy_rule.operator
-                sensitivity    = signal.evaluation_rules.unhealthy_rule.sensitivity
-                threshold      = signal.evaluation_rules.unhealthy_rule.threshold
+                operator    = signal.evaluation_rules.unhealthy_rule.operator
+                sensitivity = signal.evaluation_rules.unhealthy_rule.sensitivity
+                threshold   = signal.evaluation_rules.unhealthy_rule.threshold
               }
             },
           )
@@ -162,6 +156,20 @@ locals {
       }
     },
   )
+  signal_aggregation_groups = [
+    for group in var.signal_aggregation_groups : merge(
+      {
+        aggregationType = group.aggregation_type
+        ignoreUnknown   = group.ignore_unknown
+        members         = group.members
+        name            = group.name
+      },
+      group.display_name == null ? {} : { displayName = group.display_name },
+      group.degraded_threshold == null ? {} : { degradedThreshold = group.degraded_threshold },
+      group.unhealthy_threshold == null ? {} : { unhealthyThreshold = group.unhealthy_threshold },
+      group.unit == null ? {} : { unit = group.unit },
+    )
+  ]
   alerts = var.alerts == null ? null : {
     degraded = var.alerts.degraded == null ? null : merge(
       { severity = var.alerts.degraded.severity },
@@ -227,12 +235,10 @@ locals {
     evaluation.rule.operator == "Dynamic" ? (
       evaluation.is_unhealthy &&
       evaluation.rule.sensitivity != null &&
-      evaluation.rule.look_back_window != null &&
-      try(contains(["Low", "Medium", "High"], evaluation.rule.sensitivity), false) &&
-      try(contains(["PT5M", "PT15M", "PT30M", "PT1H"], evaluation.rule.look_back_window), false)
+      evaluation.rule.threshold == null &&
+      try(contains(["Low", "Medium", "High"], evaluation.rule.sensitivity), false)
       ) : (
-      evaluation.rule.sensitivity == null &&
-      evaluation.rule.look_back_window == null
+      evaluation.rule.sensitivity == null
     )
   ])
 }

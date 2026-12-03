@@ -1,9 +1,14 @@
-mock_provider "azapi" {}
-mock_provider "modtm" {}
-mock_provider "random" {}
+mock_provider "azapi" {
+  mock_data "azapi_client_config" {
+    defaults = {
+      subscription_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000"
+    }
+  }
+}
 
 variables {
   enable_telemetry   = false
+  location           = "eastus2"
   name               = "root-child"
   parent_id          = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-health/providers/Microsoft.CloudHealth/healthmodels/hm-test"
   parent_entity_name = "hm-test"
@@ -15,7 +20,7 @@ run "entity_relationship" {
 
   variables {
     resource_types = {
-      cloudhealth_healthmodels_relationships = "Microsoft.CloudHealth/healthModels/relationships@2026-05-01-preview"
+      cloudhealth_healthmodels_relationships = "Microsoft.CloudHealth/healthModels/relationships@2026-11-01"
     }
   }
 
@@ -25,7 +30,7 @@ run "entity_relationship" {
   }
 
   assert {
-    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels/relationships@2026-05-01-preview"
+    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels/relationships@2026-11-01"
     error_message = "The relationship resource type override must use its deterministic ARM-derived key."
   }
 
@@ -41,7 +46,7 @@ run "endpoint_change_replaces_relationship" {
   variables {
     child_entity_name = "other-child"
     resource_types = {
-      cloudhealth_healthmodels_relationships = "Microsoft.CloudHealth/healthModels/relationships@2026-05-01-preview"
+      cloudhealth_healthmodels_relationships = "Microsoft.CloudHealth/healthModels/relationships@2026-11-01"
     }
   }
 

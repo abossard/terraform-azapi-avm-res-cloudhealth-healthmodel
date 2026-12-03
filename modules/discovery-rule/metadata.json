@@ -1,0 +1,7 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Azure/azure-verified-modules-tools/main/src/Avm.Authoring/Resources/Schemas/v1/avm-module-metadata.schema.json",
+  "moduleDisplayName": "CloudHealth discovery rule",
+  "moduleDescription": "Deploys a CloudHealth discovery rule child resource with AzAPI.",
+  "canonicalType": "Microsoft.CloudHealth/healthmodels/discoveryrules",
+  "telemetryIdPrefix": "46d3xtrf.res.35e506c"
+}

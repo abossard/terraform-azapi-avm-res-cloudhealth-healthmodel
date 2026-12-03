@@ -1,46 +1,27 @@
 terraform {
-  required_version = ">= 1.9, < 2.0"
+  required_version = ">= 1.11.0, < 2.0.0"
 
   required_providers {
     azapi = {
       source  = "Azure/azapi"
-      version = "~> 2.4, < 3.0"
-    }
-    external = {
-      source  = "hashicorp/external"
-      version = "~> 2.3"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
+      version = "~> 2.14, < 3.0"
     }
   }
 }
 
 provider "azapi" {}
 
-data "external" "subscription" {
-  program = ["sh", "-c", "az account show --query id --output tsv 2>/dev/null | tail -n 1 | jq -R '{subscription_id: .}'"]
-}
+data "azapi_client_config" "current" {}
 
 locals {
-  subscription_resource_id = "/subscriptions/${data.external.subscription.result.subscription_id}"
+  name_suffix       = var.name_suffix == null ? substr(sha1("${data.azapi_client_config.current.subscription_id}:complete"), 0, 6) : var.name_suffix
+  storage_reader_id = uuidv5("dns", "complete:${local.name_suffix}:storage-reader")
 }
-
-resource "random_string" "suffix" {
-  length  = 6
-  lower   = true
-  numeric = true
-  special = false
-  upper   = false
-}
-
-resource "random_uuid" "storage_reader" {}
 
 resource "azapi_resource" "resource_group" {
   location  = "centralus"
-  name      = "rg-hm-complete-${random_string.suffix.result}"
-  parent_id = local.subscription_resource_id
+  name      = "rg-hm-complete-${local.name_suffix}"
+  parent_id = data.azapi_client_config.current.subscription_resource_id
   type      = "Microsoft.Resources/resourceGroups@2024-11-01"
   body = {
     properties = {}
@@ -50,7 +31,7 @@ resource "azapi_resource" "resource_group" {
 
 resource "azapi_resource" "identity" {
   location               = azapi_resource.resource_group.location
-  name                   = "id-hm-${random_string.suffix.result}"
+  name                   = "id-hm-${local.name_suffix}"
   parent_id              = azapi_resource.resource_group.id
   type                   = "Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31"
   body                   = {}
@@ -59,7 +40,7 @@ resource "azapi_resource" "identity" {
 
 resource "azapi_resource" "storage" {
   location  = azapi_resource.resource_group.location
-  name      = "sthm${random_string.suffix.result}"
+  name      = "sthm${local.name_suffix}"
   parent_id = azapi_resource.resource_group.id
   type      = "Microsoft.Storage/storageAccounts@2025-06-01"
   body = {
@@ -77,7 +58,7 @@ resource "azapi_resource" "storage" {
 
 resource "azapi_resource" "workspace" {
   location  = azapi_resource.resource_group.location
-  name      = "law-hm-${random_string.suffix.result}"
+  name      = "law-hm-${local.name_suffix}"
   parent_id = azapi_resource.resource_group.id
   type      = "Microsoft.OperationalInsights/workspaces@2025-02-01"
   body = {
@@ -92,14 +73,14 @@ resource "azapi_resource" "workspace" {
 }
 
 resource "azapi_resource" "storage_reader" {
-  name      = random_uuid.storage_reader.result
+  name      = local.storage_reader_id
   parent_id = azapi_resource.storage.id
   type      = "Microsoft.Authorization/roleAssignments@2022-04-01"
   body = {
     properties = {
       principalId      = module.health_model.system_assigned_mi_principal_id
       principalType    = "ServicePrincipal"
-      roleDefinitionId = "${local.subscription_resource_id}/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7"
+      roleDefinitionId = "${data.azapi_client_config.current.subscription_resource_id}/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7"
     }
   }
   response_export_values = []
@@ -109,11 +90,8 @@ module "health_model" {
   source = "../.."
 
   location  = azapi_resource.resource_group.location
-  name      = "hm-complete-${random_string.suffix.result}"
+  name      = "hm-complete-${local.name_suffix}"
   parent_id = azapi_resource.resource_group.id
-  managed_identities = {
-    system_assigned = true
-  }
   authentication_settings = {
     monitored_resources = {
       name                  = "auth-monitored"
@@ -121,29 +99,16 @@ module "health_model" {
       managed_identity_name = "SystemAssigned"
     }
   }
-  signal_definitions = {
-    availability = {
-      name             = "storage-availability"
-      display_name     = "Storage availability"
-      signal_kind      = "AzureResourceMetric"
-      data_unit        = "Percent"
-      refresh_interval = "PT5M"
-      metric_namespace = "Microsoft.Storage/storageAccounts"
-      metric_name      = "Availability"
-      aggregation_type = "Average"
-      time_grain       = "PT5M"
-      evaluation_rules = {
-        degraded_rule = {
-          operator  = "LessThan"
-          threshold = 99.9
-        }
-        unhealthy_rule = {
-          operator  = "LessThan"
-          threshold = 99
-        }
-      }
+  diagnostic_settings = {
+    workspace = {
+      name                  = "send-cloudhealth-logs"
+      log_categories        = []
+      log_groups            = ["allLogs"]
+      metric_categories     = []
+      workspace_resource_id = azapi_resource.workspace.id
     }
   }
+  enable_telemetry = var.enable_telemetry
   entities = {
     storage = {
       name             = "storage"
@@ -196,10 +161,16 @@ module "health_model" {
       }
     }
   }
+  lock = {
+    kind = "CanNotDelete"
+  }
+  managed_identities = {
+    system_assigned = true
+  }
   relationships = {
     root_storage = {
       name               = "root-storage"
-      parent_entity_name = "hm-complete-${random_string.suffix.result}"
+      parent_entity_name = "hm-complete-${local.name_suffix}"
       child_entity_name  = "storage"
     }
   }
@@ -210,21 +181,30 @@ module "health_model" {
       principal_type             = "ServicePrincipal"
     }
   }
-  diagnostic_settings = {
-    workspace = {
-      name                  = "send-cloudhealth-logs"
-      log_categories        = []
-      log_groups            = ["allLogs"]
-      metric_categories     = []
-      workspace_resource_id = azapi_resource.workspace.id
+  signal_definitions = {
+    availability = {
+      name             = "storage-availability"
+      display_name     = "Storage availability"
+      signal_kind      = "AzureResourceMetric"
+      data_unit        = "Percent"
+      refresh_interval = "PT5M"
+      metric_namespace = "Microsoft.Storage/storageAccounts"
+      metric_name      = "Availability"
+      aggregation_type = "Average"
+      time_grain       = "PT5M"
+      evaluation_rules = {
+        degraded_rule = {
+          operator  = "LessThan"
+          threshold = 99.9
+        }
+        unhealthy_rule = {
+          operator  = "LessThan"
+          threshold = 99
+        }
+      }
     }
-  }
-  lock = {
-    kind = "CanNotDelete"
   }
   tags = {
     example = "complete"
   }
-  enable_telemetry = false
-
 }

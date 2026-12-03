@@ -1,6 +1,6 @@
 variable "location" {
   type        = string
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The Azure region in which to create the health model. Query current CloudHealth availability before deployment."
+  description = "The Azure region in which to create the health model. Query current CloudHealth availability before deployment."
   nullable    = false
 
   validation {
@@ -11,7 +11,7 @@ variable "location" {
 
 variable "name" {
   type        = string
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The name of the CloudHealth health model."
+  description = "The name of the CloudHealth health model."
   nullable    = false
 
   validation {
@@ -22,7 +22,7 @@ variable "name" {
 
 variable "parent_id" {
   type        = string
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. The resource ID of the resource group in which to create the health model."
+  description = "The resource ID of the resource group in which to create the health model."
   nullable    = false
 
   validation {
@@ -38,7 +38,7 @@ variable "authentication_settings" {
     managed_identity_name = string
   }))
   default     = {}
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Authentication settings keyed by arbitrary Terraform-stable keys."
+  description = "Authentication settings keyed by arbitrary Terraform-stable keys."
   nullable    = false
 
   validation {
@@ -71,7 +71,7 @@ variable "diagnostic_settings" {
     marketplace_partner_resource_id          = optional(string, null)
   }))
   default     = {}
-  description = "Diagnostic settings to create on the health model. The standard AVM interface defaults `metric_categories` to `[\"AllMetrics\"]`; because CloudHealth currently reports `DS Export: No`, this module maps that sentinel default to an empty deployed set while preserving any other caller-supplied category set."
+  description = "Diagnostic settings on the health model. The AVM interface uses `AllMetrics` as a default sentinel. CloudHealth reports `DS Export: No`. The module maps the sentinel to an empty metric set and keeps other caller values."
   nullable    = false
 }
 
@@ -90,7 +90,7 @@ variable "discovery_rules" {
     })
   }))
   default     = {}
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Discovery rules keyed by arbitrary Terraform-stable keys."
+  description = "Discovery rules keyed by arbitrary Terraform-stable keys."
   nullable    = false
 
   validation {
@@ -179,20 +179,18 @@ variable "entities" {
           aggregation_type       = optional(string)
           dimension_filter       = optional(string)
           data_unit              = optional(string)
-          refresh_interval       = optional(string, "PT1M")
+          refresh_interval       = optional(string)
           time_grain             = optional(string)
           evaluation_rules = optional(object({
             degraded_rule = optional(object({
-              operator         = string
-              threshold        = optional(number)
-              sensitivity      = optional(string)
-              look_back_window = optional(string)
+              operator    = string
+              threshold   = optional(number)
+              sensitivity = optional(string)
             }))
             unhealthy_rule = object({
-              operator         = string
-              threshold        = optional(number)
-              sensitivity      = optional(string)
-              look_back_window = optional(string)
+              operator    = string
+              threshold   = optional(number)
+              sensitivity = optional(string)
             })
           }))
         })), [])
@@ -210,20 +208,18 @@ variable "entities" {
           display_name           = optional(string)
           query_text             = optional(string)
           data_unit              = optional(string)
-          refresh_interval       = optional(string, "PT1M")
+          refresh_interval       = optional(string)
           time_grain             = optional(string)
           evaluation_rules = optional(object({
             degraded_rule = optional(object({
-              operator         = string
-              threshold        = optional(number)
-              sensitivity      = optional(string)
-              look_back_window = optional(string)
+              operator    = string
+              threshold   = optional(number)
+              sensitivity = optional(string)
             }))
             unhealthy_rule = object({
-              operator         = string
-              threshold        = optional(number)
-              sensitivity      = optional(string)
-              look_back_window = optional(string)
+              operator    = string
+              threshold   = optional(number)
+              sensitivity = optional(string)
             })
           }))
         })), [])
@@ -237,21 +233,19 @@ variable "entities" {
           display_name           = optional(string)
           query_text             = optional(string)
           data_unit              = optional(string)
-          refresh_interval       = optional(string, "PT1M")
+          refresh_interval       = optional(string)
           time_grain             = optional(string)
           value_column_name      = optional(string)
           evaluation_rules = optional(object({
             degraded_rule = optional(object({
-              operator         = string
-              threshold        = optional(number)
-              sensitivity      = optional(string)
-              look_back_window = optional(string)
+              operator    = string
+              threshold   = optional(number)
+              sensitivity = optional(string)
             }))
             unhealthy_rule = object({
-              operator         = string
-              threshold        = optional(number)
-              sensitivity      = optional(string)
-              look_back_window = optional(string)
+              operator    = string
+              threshold   = optional(number)
+              sensitivity = optional(string)
             })
           }))
         })), [])
@@ -264,9 +258,19 @@ variable "entities" {
         ignore_unknown      = optional(bool, true)
       }))
     }), {})
+    signal_aggregation_groups = optional(list(object({
+      name                = string
+      display_name        = optional(string)
+      aggregation_type    = optional(string, "WorstOf")
+      members             = list(string)
+      degraded_threshold  = optional(number)
+      unhealthy_threshold = optional(number)
+      unit                = optional(string)
+      ignore_unknown      = optional(bool, true)
+    })), [])
   }))
   default     = {}
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Health model entities keyed by arbitrary Terraform-stable keys."
+  description = "Health model entities keyed by arbitrary Terraform-stable keys."
   nullable    = false
 
   validation {
@@ -318,12 +322,117 @@ variable "entities" {
     ])
     error_message = "Every Log Analytics workspace resource ID must identify a `Microsoft.OperationalInsights/workspaces` resource."
   }
+  validation {
+    condition = alltrue([
+      for entity in var.entities :
+      entity.signal_groups.dependencies == null || (
+        contains(["WorstOf", "BestOf", "MinHealthy", "MaxNotHealthy"], entity.signal_groups.dependencies.aggregation_type) &&
+        (entity.signal_groups.dependencies.unit == null || contains(["Absolute", "Percentage"], entity.signal_groups.dependencies.unit))
+      )
+    ])
+    error_message = "Entity dependency aggregation type or unit is invalid."
+  }
+  validation {
+    condition = alltrue([
+      for entity in var.entities :
+      entity.signal_groups.dependencies == null ||
+      contains(["WorstOf", "BestOf"], entity.signal_groups.dependencies.aggregation_type) ||
+      (
+        entity.signal_groups.dependencies.unit != null &&
+        entity.signal_groups.dependencies.unhealthy_threshold != null
+      )
+    ])
+    error_message = "MinHealthy and MaxNotHealthy dependency aggregation require `unit` and `unhealthy_threshold`."
+  }
+  validation {
+    condition = alltrue([
+      for entity in var.entities :
+      length(entity.signal_aggregation_groups) <= 20 &&
+      length(toset([for group in entity.signal_aggregation_groups : group.name])) == length(entity.signal_aggregation_groups) &&
+      alltrue([
+        for group in entity.signal_aggregation_groups :
+        can(regex("^[a-zA-Z0-9][a-zA-Z0-9-]{1,258}[a-zA-Z0-9]$", group.name)) &&
+        length(group.members) >= 1 &&
+        length(group.members) <= 50 &&
+        length(toset(group.members)) == length(group.members) &&
+        alltrue([
+          for member in group.members :
+          can(regex("^[a-zA-Z0-9][a-zA-Z0-9-]{1,258}[a-zA-Z0-9]$", member))
+        ])
+      ])
+    ])
+    error_message = "Each entity supports 1-20 signal aggregation groups. Group names and member names must be 3-260 valid characters, and both names and members must be unique within their scope."
+  }
+  validation {
+    condition = alltrue(flatten([
+      for entity in var.entities : [
+        for group in entity.signal_aggregation_groups :
+        contains(["WorstOf", "BestOf", "MinHealthy", "MaxNotHealthy"], group.aggregation_type) &&
+        (group.unit == null || contains(["Absolute", "Percentage"], group.unit)) &&
+        (contains(["WorstOf", "BestOf"], group.aggregation_type) ? (
+          group.degraded_threshold == null &&
+          group.unhealthy_threshold == null &&
+          group.unit == null
+          ) : (
+          group.unit != null &&
+          group.unhealthy_threshold != null
+        )) &&
+        (group.unit != "Percentage" || (
+          (group.degraded_threshold == null || group.degraded_threshold <= 100) &&
+          (group.unhealthy_threshold == null || group.unhealthy_threshold <= 100)
+        ))
+      ]
+    ]))
+    error_message = "Signal aggregation groups must use a supported aggregation type. Threshold types need `unit` and `unhealthy_threshold`. `WorstOf` and `BestOf` must omit thresholds and unit."
+  }
+}
+
+variable "ignore_body_changes" {
+  type = object({
+    cloudhealth_healthmodels       = optional(list(string), [])
+    authorization_locks            = optional(list(string), [])
+    authorization_role_assignments = optional(list(string), [])
+    insights_diagnostic_settings   = optional(list(string), [])
+    cloudhealth_healthmodels_entities = optional(object({
+      cloudhealth_healthmodels_entities = optional(list(string), [])
+    }), {})
+    cloudhealth_healthmodels_authenticationsettings = optional(object({
+      cloudhealth_healthmodels_authenticationsettings = optional(list(string), [])
+    }), {})
+    cloudhealth_healthmodels_signaldefinitions = optional(object({
+      cloudhealth_healthmodels_signaldefinitions = optional(list(string), [])
+    }), {})
+    cloudhealth_healthmodels_relationships = optional(object({
+      cloudhealth_healthmodels_relationships = optional(list(string), [])
+    }), {})
+    cloudhealth_healthmodels_discoveryrules = optional(object({
+      cloudhealth_healthmodels_discoveryrules = optional(list(string), [])
+    }), {})
+  })
+  default     = {}
+  description = <<DESCRIPTION
+Body-relative paths to ignore for each AzAPI resource. Paths use dot notation.
+The provider applies these private changes after apply. Remove a path to send the
+value to Azure.
+
+- `cloudhealth_healthmodels` - Paths ignored on the health model.
+- `authorization_locks` - Paths ignored on the resource lock.
+- `authorization_role_assignments` - Paths ignored on role assignments.
+- `insights_diagnostic_settings` - Paths ignored on diagnostic settings.
+- `cloudhealth_healthmodels_entities` - Paths for the entity submodule.
+- `cloudhealth_healthmodels_authenticationsettings` - Paths for the authentication-setting submodule.
+- `cloudhealth_healthmodels_signaldefinitions` - Paths for the signal-definition submodule.
+- `cloudhealth_healthmodels_relationships` - Paths for the relationship submodule.
+- `cloudhealth_healthmodels_discoveryrules` - Paths for the discovery-rule submodule.
+DESCRIPTION
+  nullable    = false
 }
 
 variable "lock" {
   type = object({
-    kind = string
-    name = optional(string, null)
+    kind  = string
+    name  = optional(string, null)
+    notes = optional(string, null)
   })
   default     = null
   description = "Controls the resource lock configuration on the health model."
@@ -361,13 +470,13 @@ variable "relationships" {
     tags               = optional(map(string))
   }))
   default     = {}
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Entity relationships keyed by arbitrary Terraform-stable keys."
+  description = "Entity relationships keyed by arbitrary Terraform-stable keys."
   nullable    = false
 }
 
 variable "resource_types" {
   type = object({
-    cloudhealth_healthmodels       = optional(string, "Microsoft.CloudHealth/healthmodels@2026-05-01-preview")
+    cloudhealth_healthmodels       = optional(string, "Microsoft.CloudHealth/healthmodels@2026-11-01")
     authorization_locks            = optional(string, "Microsoft.Authorization/locks@2020-05-01")
     authorization_role_assignments = optional(string, "Microsoft.Authorization/roleAssignments@2022-04-01")
     insights_diagnostic_settings   = optional(string, "Microsoft.Insights/diagnosticSettings@2021-05-01-preview")
@@ -389,13 +498,13 @@ variable "resource_types" {
   })
   default     = {}
   description = <<DESCRIPTION
-THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Override the AzAPI resource type and API version strings used by this module and its submodules.
+AzAPI resource type and API version strings for this module and its submodules.
 
 - `cloudhealth_healthmodels` - The health model resource managed by this module.
 - `authorization_locks` - The management lock applied to the health model.
 - `authorization_role_assignments` - Role assignments scoped to the health model.
 - `insights_diagnostic_settings` - Diagnostic settings scoped to the health model.
-- `cloudhealth_healthmodels_entities` - Override slot shared by the model-named root entity convergence resource and cascaded unchanged to the entity submodule. The submodule owns its tested default; when omitted, the root convergence resource derives the matching child type from `cloudhealth_healthmodels`.
+- `cloudhealth_healthmodels_entities` - Override slot shared by the root entity update and the entity submodule. The submodule owns its tested default. When omitted, the root entity derives its child type from `cloudhealth_healthmodels`.
   - `cloudhealth_healthmodels_entities` - The entity resource type.
 - `cloudhealth_healthmodels_authenticationsettings` - Override slot for the authentication-setting submodule.
   - `cloudhealth_healthmodels_authenticationsettings` - The authentication setting resource type.
@@ -416,12 +525,12 @@ variable "retry" {
     max_interval_seconds = optional(number, 60)
   })
   default     = {}
-  description = "Retry configuration applied to every AzAPI resource managed by this module and cascaded to submodules. By default, only `ScopeLocked` is retried at 15-second intervals up to 60 seconds so deletion can converge while Azure propagates management-lock removal."
-  nullable    = false
+  description = "Retry configuration for every AzAPI resource managed by this module and cascaded to submodules. By default, AzAPI retries only `ScopeLocked` at 15-second intervals up to 60 seconds so deletion can converge while Azure propagates management-lock removal."
 }
 
 variable "role_assignments" {
   type = map(object({
+    name                                   = optional(string, null)
     role_definition_id_or_name             = string
     principal_id                           = string
     description                            = optional(string, null)
@@ -450,6 +559,16 @@ variable "root_entity" {
     health_objective = optional(number)
     impact           = optional(string, "Standard")
     tags             = optional(map(string))
+    signal_aggregation_groups = optional(list(object({
+      name                = string
+      display_name        = optional(string)
+      aggregation_type    = optional(string, "WorstOf")
+      members             = list(string)
+      degraded_threshold  = optional(number)
+      unhealthy_threshold = optional(number)
+      unit                = optional(string)
+      ignore_unknown      = optional(bool, true)
+    })), [])
     dependencies = optional(object({
       aggregation_type    = optional(string, "WorstOf")
       degraded_threshold  = optional(number)
@@ -471,7 +590,7 @@ variable "root_entity" {
     }))
   })
   default     = {}
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Configuration for the always-managed model-named root entity."
+  description = "Configuration for the always-managed model-named root entity."
   nullable    = false
 
   validation {
@@ -479,15 +598,53 @@ variable "root_entity" {
     error_message = "`root_entity.impact` must be `Standard`, `Limited`, or `Suppressed`."
   }
   validation {
-    condition     = contains(["WorstOf", "MinHealthy", "MaxNotHealthy"], var.root_entity.dependencies.aggregation_type)
-    error_message = "`root_entity.dependencies.aggregation_type` must be `WorstOf`, `MinHealthy`, or `MaxNotHealthy`."
+    condition     = contains(["WorstOf", "BestOf", "MinHealthy", "MaxNotHealthy"], var.root_entity.dependencies.aggregation_type)
+    error_message = "`root_entity.dependencies.aggregation_type` must be `WorstOf`, `BestOf`, `MinHealthy`, or `MaxNotHealthy`."
   }
   validation {
-    condition = var.root_entity.dependencies.aggregation_type == "WorstOf" || (
+    condition = contains(["WorstOf", "BestOf"], var.root_entity.dependencies.aggregation_type) || (
       var.root_entity.dependencies.unit != null &&
       var.root_entity.dependencies.unhealthy_threshold != null
     )
     error_message = "MinHealthy and MaxNotHealthy dependency aggregation require `unit` and `unhealthy_threshold`."
+  }
+  validation {
+    condition = (
+      length(var.root_entity.signal_aggregation_groups) <= 20 &&
+      length(toset([for group in var.root_entity.signal_aggregation_groups : group.name])) == length(var.root_entity.signal_aggregation_groups) &&
+      alltrue([
+        for group in var.root_entity.signal_aggregation_groups :
+        can(regex("^[a-zA-Z0-9][a-zA-Z0-9-]{1,258}[a-zA-Z0-9]$", group.name)) &&
+        length(group.members) >= 1 &&
+        length(group.members) <= 50 &&
+        length(toset(group.members)) == length(group.members) &&
+        alltrue([
+          for member in group.members :
+          can(regex("^[a-zA-Z0-9][a-zA-Z0-9-]{1,258}[a-zA-Z0-9]$", member))
+        ])
+      ])
+    )
+    error_message = "The root entity supports 1-20 signal aggregation groups. Group names and member names must be 3-260 valid characters, and both names and members must be unique within their scope."
+  }
+  validation {
+    condition = alltrue([
+      for group in var.root_entity.signal_aggregation_groups :
+      contains(["WorstOf", "BestOf", "MinHealthy", "MaxNotHealthy"], group.aggregation_type) &&
+      (group.unit == null || contains(["Absolute", "Percentage"], group.unit)) &&
+      (contains(["WorstOf", "BestOf"], group.aggregation_type) ? (
+        group.degraded_threshold == null &&
+        group.unhealthy_threshold == null &&
+        group.unit == null
+        ) : (
+        group.unit != null &&
+        group.unhealthy_threshold != null
+      )) &&
+      (group.unit != "Percentage" || (
+        (group.degraded_threshold == null || group.degraded_threshold <= 100) &&
+        (group.unhealthy_threshold == null || group.unhealthy_threshold <= 100)
+      ))
+    ])
+    error_message = "Signal aggregation groups must use a supported aggregation type. Threshold types need `unit` and `unhealthy_threshold`. `WorstOf` and `BestOf` must omit thresholds and unit."
   }
 }
 
@@ -508,21 +665,19 @@ variable "signal_definitions" {
     value_column_name = optional(string)
     evaluation_rules = object({
       degraded_rule = optional(object({
-        operator         = string
-        threshold        = optional(number)
-        sensitivity      = optional(string)
-        look_back_window = optional(string)
+        operator    = string
+        threshold   = optional(number)
+        sensitivity = optional(string)
       }))
       unhealthy_rule = object({
-        operator         = string
-        threshold        = optional(number)
-        sensitivity      = optional(string)
-        look_back_window = optional(string)
+        operator    = string
+        threshold   = optional(number)
+        sensitivity = optional(string)
       })
     })
   }))
   default     = {}
-  description = "THIS IS A VARIABLE USED FOR A PREVIEW SERVICE/FEATURE, MICROSOFT MAY NOT PROVIDE SUPPORT FOR THIS, PLEASE CHECK THE PRODUCT DOCS FOR CLARIFICATION. Reusable signal definitions keyed by arbitrary Terraform-stable keys."
+  description = "Reusable signal definitions keyed by arbitrary Terraform-stable keys."
   nullable    = false
 
   validation {
@@ -580,16 +735,14 @@ variable "signal_definitions" {
           [definition.evaluation_rules.unhealthy_rule],
           ) : rule.operator == "Dynamic" ? (
           rule.sensitivity != null &&
-          rule.look_back_window != null &&
-          try(contains(["Low", "Medium", "High"], rule.sensitivity), false) &&
-          try(contains(["PT5M", "PT15M", "PT30M", "PT1H"], rule.look_back_window), false)
+          rule.threshold == null &&
+          try(contains(["Low", "Medium", "High"], rule.sensitivity), false)
           ) : (
-          rule.sensitivity == null &&
-          rule.look_back_window == null
+          rule.sensitivity == null
         )
       ]
     ]))
-    error_message = "Dynamic rules require `sensitivity` (`Low`, `Medium`, or `High`) and `look_back_window` (`PT5M`, `PT15M`, `PT30M`, or `PT1H`); static rules must omit both fields."
+    error_message = "Dynamic rules require `sensitivity` (`Low`, `Medium`, or `High`) and must omit `threshold`; static rules must omit `sensitivity`."
   }
 }
 
@@ -607,5 +760,5 @@ variable "timeouts" {
     delete = optional(string)
   })
   default     = null
-  description = "Per-operation timeouts applied to AzAPI resources managed by this module."
+  description = "Operation timeouts for AzAPI resources managed by this module."
 }

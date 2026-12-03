@@ -10,20 +10,17 @@ resource "azapi_resource" "this" {
       tags             = var.tags
     }
   }
-  create_headers       = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  delete_headers       = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
+  ignore_body_changes  = length(var.ignore_body_changes.cloudhealth_healthmodels_relationships) > 0 ? var.ignore_body_changes.cloudhealth_healthmodels_relationships : null
   ignore_null_property = true
-  read_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
   replace_triggers_refs = [
     "properties.parentEntityName",
     "properties.childEntityName",
   ]
   response_export_values = []
   retry                  = var.retry
-  update_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
 
   dynamic "timeouts" {
-    for_each = var.timeouts == null ? {} : { this = var.timeouts }
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
       create = timeouts.value.create

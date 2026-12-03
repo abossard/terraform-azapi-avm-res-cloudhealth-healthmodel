@@ -6,14 +6,10 @@ resource "azapi_resource" "this" {
   body = {
     properties = {}
   }
-  create_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  delete_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  read_headers           = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  replace_triggers_refs  = []
+  ignore_body_changes    = length(var.ignore_body_changes.cloudhealth_healthmodels) > 0 ? var.ignore_body_changes.cloudhealth_healthmodels : null
   response_export_values = ["identity.principalId", "identity.tenantId"]
   retry                  = var.retry
   tags                   = var.tags
-  update_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
 
   dynamic "identity" {
     for_each = local.managed_identity == null ? {} : { this = local.managed_identity }
@@ -25,7 +21,7 @@ resource "azapi_resource" "this" {
   }
 
   dynamic "timeouts" {
-    for_each = var.timeouts == null ? {} : { this = var.timeouts }
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
       create = timeouts.value.create
@@ -68,7 +64,7 @@ resource "azapi_resource" "this" {
 
     precondition {
       condition     = local.inline_dynamic_evaluation_rules_valid
-      error_message = "Dynamic is valid only for an unhealthy rule and requires `sensitivity` (`Low`, `Medium`, or `High`) plus `look_back_window` (`PT5M`, `PT15M`, `PT30M`, or `PT1H`); static rules must omit both fields."
+      error_message = "Dynamic is valid only for an unhealthy rule, requires `sensitivity` (`Low`, `Medium`, or `High`), and must omit `threshold`; static rules must omit `sensitivity`."
     }
   }
 }

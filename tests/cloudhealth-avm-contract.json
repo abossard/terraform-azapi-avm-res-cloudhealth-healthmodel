@@ -1,0 +1,139 @@
+{
+  "$comment": "Shared CloudHealth AVM contract (single source of truth for stable API versions, resource inventory, immutability/replacement triggers, and cross-AVM parity checks).",
+  "providerNamespace": "Microsoft.CloudHealth",
+  "stableApiVersion": "2026-11-01",
+  "forbidPreviewCloudHealth": true,
+  "satelliteApiVersions": {
+    "Microsoft.Authorization/locks": {
+      "apiVersion": "2020-05-01",
+      "stable": true
+    },
+    "Microsoft.Authorization/roleAssignments": {
+      "apiVersion": "2022-04-01",
+      "stable": true
+    },
+    "Microsoft.Insights/diagnosticSettings": {
+      "apiVersion": "2021-05-01-preview",
+      "stable": false,
+      "reason": "Modern arbitrary-name diagnosticSettings has no stable ARM API version; 2016-09-01 is deprecated singleton-only."
+    },
+    "Microsoft.Resources/deployments": {
+      "apiVersion": "2025-04-01",
+      "stable": true
+    }
+  },
+  "rootResource": {
+    "armType": "Microsoft.CloudHealth/healthmodels",
+    "openApiDefinition": "HealthModelProperties",
+    "bicepPath": "avm/res/cloud-health/healthmodel",
+    "terraformModuleName": "avm-res-cloudhealth-healthmodel",
+    "terraformResourceTypeKey": "cloudhealth_healthmodels",
+    "nameConstraints": {
+      "minLength": 3,
+      "maxLength": 44,
+      "pattern": "^[a-zA-Z][a-zA-Z0-9-]{1,42}[a-zA-Z0-9]$"
+    },
+    "replaceTriggersRefs": [],
+    "supportsManagedIdentity": true,
+    "supportsLock": true,
+    "supportsRoleAssignments": true,
+    "supportsDiagnosticSettingsLogsOnly": true
+  },
+  "childResources": [
+    {
+      "id": "authenticationSetting",
+      "armSubType": "authenticationsettings",
+      "armType": "Microsoft.CloudHealth/healthmodels/authenticationsettings",
+      "openApiDefinition": "AuthenticationSettingProperties",
+      "bicepChildDir": "authenticationsetting",
+      "terraformSubmoduleDir": "modules/authentication-setting",
+      "terraformVariableName": "authentication_settings",
+      "terraformResourceTypeKey": "cloudhealth_healthmodels_authenticationsettings",
+      "replaceTriggersRefs": [],
+      "dependsOn": []
+    },
+    {
+      "id": "signalDefinition",
+      "armSubType": "signaldefinitions",
+      "armType": "Microsoft.CloudHealth/healthmodels/signaldefinitions",
+      "openApiDefinition": "SignalDefinitionProperties",
+      "bicepChildDir": "signaldefinition",
+      "terraformSubmoduleDir": "modules/signal-definition",
+      "terraformVariableName": "signal_definitions",
+      "terraformResourceTypeKey": "cloudhealth_healthmodels_signaldefinitions",
+      "replaceTriggersRefs": [],
+      "dependsOn": []
+    },
+    {
+      "id": "discoveryRule",
+      "armSubType": "discoveryrules",
+      "armType": "Microsoft.CloudHealth/healthmodels/discoveryrules",
+      "openApiDefinition": "DiscoveryRuleProperties",
+      "bicepChildDir": "discoveryrule",
+      "terraformSubmoduleDir": "modules/discovery-rule",
+      "terraformVariableName": "discovery_rules",
+      "terraformResourceTypeKey": "cloudhealth_healthmodels_discoveryrules",
+      "replaceTriggersRefs": [],
+      "dependsOn": [
+        "authenticationSetting"
+      ]
+    },
+    {
+      "id": "entity",
+      "armSubType": "entities",
+      "armType": "Microsoft.CloudHealth/healthmodels/entities",
+      "openApiDefinition": "EntityProperties",
+      "bicepChildDir": "entity",
+      "terraformSubmoduleDir": "modules/entity",
+      "terraformVariableName": "entities",
+      "terraformResourceTypeKey": "cloudhealth_healthmodels_entities",
+      "replaceTriggersRefs": [],
+      "dependsOn": [
+        "authenticationSetting",
+        "signalDefinition"
+      ]
+    },
+    {
+      "id": "relationship",
+      "armSubType": "relationships",
+      "armType": "Microsoft.CloudHealth/healthmodels/relationships",
+      "openApiDefinition": "RelationshipProperties",
+      "bicepChildDir": "relationship",
+      "terraformSubmoduleDir": "modules/relationship",
+      "terraformVariableName": "relationships",
+      "terraformResourceTypeKey": "cloudhealth_healthmodels_relationships",
+      "replaceTriggersRefs": [
+        "properties.parentEntityName",
+        "properties.childEntityName"
+      ],
+      "dependsOn": [
+        "entity",
+        "discoveryRule"
+      ]
+    }
+  ],
+  "canonicalParityFixtures": [
+    {
+      "name": "defaults",
+      "description": "Minimal Health Model with default settings and no child resources.",
+      "expectedArmResources": [
+        "Microsoft.CloudHealth/healthmodels"
+      ]
+    },
+    {
+      "name": "waf-aligned",
+      "description": "Health Model with system-assigned identity, authentication setting, signal definition, entity with signal group and signal aggregation group, discovery rule, relationship, lock, and diagnostic setting.",
+      "expectedArmResources": [
+        "Microsoft.CloudHealth/healthmodels",
+        "Microsoft.CloudHealth/healthmodels/authenticationsettings",
+        "Microsoft.CloudHealth/healthmodels/signaldefinitions",
+        "Microsoft.CloudHealth/healthmodels/discoveryrules",
+        "Microsoft.CloudHealth/healthmodels/entities",
+        "Microsoft.CloudHealth/healthmodels/relationships",
+        "Microsoft.Authorization/locks",
+        "Microsoft.Insights/diagnosticSettings"
+      ]
+    }
+  ],
+  "pinnedSchemaSha256": "3f8ff93076f281289b1ca316746a980c4a071d1c98d67a80899b7672086f6638"
+}

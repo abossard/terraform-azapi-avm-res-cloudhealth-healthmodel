@@ -76,6 +76,24 @@ for name in ("heredoc", "comment", "duplicate", "missing", "path-mismatch"):
         )
 
     path.write_text(source[:start] + replacement + source[end:])
+
+empty_directory = copy_candidate("empty-assignment")
+path = empty_directory / "main.tf"
+source = path.read_text()
+this_start = source.index('resource "azapi_resource" "this" {')
+body_start = source.index("\n  body =", this_start)
+path.write_text(source[:body_start] + "\n  replace_triggers_refs = []\n" + source[body_start:])
+
+entity_forwarding = copy_candidate("entity-ignore-forwarding")
+path = entity_forwarding / "main.subresources.tf"
+source = path.read_text()
+forwarding = (
+    "  ignore_body_changes       = "
+    "var.ignore_body_changes.cloudhealth_healthmodels_entities"
+)
+if source.count(forwarding) != 1:
+    raise SystemExit("expected one entity ignore_body_changes forwarding assignment")
+path.write_text(source.replace(forwarding, "  ignore_body_changes       = {}", 1))
 PY
 
 pass_count=0
@@ -118,5 +136,7 @@ expect_rejection "comment-spoof" "${scratch}/comment"
 expect_rejection "duplicate-assignment" "${scratch}/duplicate"
 expect_rejection "missing-assignment" "${scratch}/missing"
 expect_rejection "path-mismatch" "${scratch}/path-mismatch"
+expect_rejection "empty-assignment" "${scratch}/empty-assignment"
+expect_rejection "entity-ignore-forwarding" "${scratch}/entity-ignore-forwarding"
 
 printf 'compliance mutation tests: %s passed, 0 failed\n' "${pass_count}"

@@ -1,9 +1,14 @@
-mock_provider "azapi" {}
-mock_provider "modtm" {}
-mock_provider "random" {}
+mock_provider "azapi" {
+  mock_data "azapi_client_config" {
+    defaults = {
+      subscription_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000"
+    }
+  }
+}
 
 variables {
   enable_telemetry        = false
+  location                = "eastus2"
   name                    = "discover-resources"
   parent_id               = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-health/providers/Microsoft.CloudHealth/healthmodels/hm-test"
   authentication_setting  = "auth-system"
@@ -20,7 +25,7 @@ run "resource_graph_discovery" {
 
   variables {
     resource_types = {
-      cloudhealth_healthmodels_discoveryrules = "Microsoft.CloudHealth/healthModels/discoveryRules@2026-05-01-preview"
+      cloudhealth_healthmodels_discoveryrules = "Microsoft.CloudHealth/healthModels/discoveryRules@2026-11-01"
     }
   }
 
@@ -30,7 +35,7 @@ run "resource_graph_discovery" {
   }
 
   assert {
-    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels/discoveryRules@2026-05-01-preview"
+    condition     = azapi_resource.this.type == "Microsoft.CloudHealth/healthModels/discoveryRules@2026-11-01"
     error_message = "The discovery-rule resource type override must use its deterministic ARM-derived key."
   }
 
@@ -52,5 +57,17 @@ run "invalid_application_insights_id" {
 
   expect_failures = [
     var.specification,
+  ]
+}
+
+run "invalid_parent" {
+  command = plan
+
+  variables {
+    parent_id = "/subscriptions/invalid"
+  }
+
+  expect_failures = [
+    var.parent_id,
   ]
 }

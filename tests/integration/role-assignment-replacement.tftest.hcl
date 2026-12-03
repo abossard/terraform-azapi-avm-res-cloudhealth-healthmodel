@@ -1,6 +1,4 @@
 provider "azapi" {}
-provider "modtm" {}
-provider "random" {}
 
 run "setup" {
   module {

@@ -15,22 +15,19 @@ resource "azapi_resource" "this" {
         customData = var.icon.custom_data
         iconName   = var.icon.icon_name
       }
-      impact       = var.impact
-      signalGroups = length(keys(local.signal_groups)) == 0 ? null : local.signal_groups
-      tags         = var.tags
+      impact                  = var.impact
+      signalAggregationGroups = length(var.signal_aggregation_groups) == 0 ? null : local.signal_aggregation_groups
+      signalGroups            = length(keys(local.signal_groups)) == 0 ? null : local.signal_groups
+      tags                    = var.tags
     }
   }
-  create_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  delete_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
+  ignore_body_changes    = length(var.ignore_body_changes.cloudhealth_healthmodels_entities) > 0 ? var.ignore_body_changes.cloudhealth_healthmodels_entities : null
   ignore_null_property   = true
-  read_headers           = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
-  replace_triggers_refs  = []
   response_export_values = []
   retry                  = var.retry
-  update_headers         = var.enable_telemetry ? { "User-Agent" = local.avm_azapi_header } : null
 
   dynamic "timeouts" {
-    for_each = var.timeouts == null ? {} : { this = var.timeouts }
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
       create = timeouts.value.create
@@ -48,7 +45,7 @@ resource "azapi_resource" "this" {
 
     precondition {
       condition     = local.inline_dynamic_evaluation_rules_valid
-      error_message = "Dynamic is valid only for an unhealthy rule and requires `sensitivity` (`Low`, `Medium`, or `High`) plus `look_back_window` (`PT5M`, `PT15M`, `PT30M`, or `PT1H`); static rules must omit both fields."
+      error_message = "Dynamic is valid only for an unhealthy rule, requires `sensitivity` (`Low`, `Medium`, or `High`), and must omit `threshold`; static rules must omit `sensitivity`."
     }
   }
 }

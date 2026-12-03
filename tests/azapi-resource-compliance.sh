@@ -14,6 +14,7 @@ root = Path(sys.argv[1]).resolve()
 
 expected = {
     ("main.tf", "this"): (),
+    ("main.telemetry.tf", "telemetry"): (),
     ("main.interfaces.tf", "lock"): (),
     ("main.interfaces.tf", "role_assignment"): (
         "properties.principalId",
@@ -26,13 +27,18 @@ expected = {
     ),
     ("main.interfaces.tf", "diagnostic_setting"): (),
     ("modules/authentication-setting/main.tf", "this"): (),
+    ("modules/authentication-setting/main.telemetry.tf", "telemetry"): (),
     ("modules/discovery-rule/main.tf", "this"): (),
+    ("modules/discovery-rule/main.telemetry.tf", "telemetry"): (),
     ("modules/entity/main.tf", "this"): (),
+    ("modules/entity/main.telemetry.tf", "telemetry"): (),
     ("modules/relationship/main.tf", "this"): (
         "properties.parentEntityName",
         "properties.childEntityName",
     ),
+    ("modules/relationship/main.telemetry.tf", "telemetry"): (),
     ("modules/signal-definition/main.tf", "this"): (),
+    ("modules/signal-definition/main.telemetry.tf", "telemetry"): (),
 }
 
 
@@ -219,6 +225,69 @@ def parse_resource_file(path):
     return resources
 
 
+def parse_module_attribute(path, module_name, attribute_name):
+    relative_path = path.relative_to(root).as_posix()
+    tokens = tokenize(path.read_text(), relative_path)
+    records = []
+    depth = 0
+    index = 0
+
+    while index < len(tokens):
+        if (
+            depth == 0
+            and is_token(tokens, index, "identifier", "module")
+            and is_token(tokens, index + 1, "string", module_name)
+            and index + 2 < len(tokens)
+            and is_token(tokens, index + 2, "symbol", "{")
+        ):
+            block_line = tokens[index][2]
+            assignments = []
+            block_depth = 1
+            cursor = index + 3
+
+            while cursor < len(tokens) and block_depth > 0:
+                token = tokens[cursor]
+                if token[0] == "symbol" and token[1] == "{":
+                    block_depth += 1
+                    cursor += 1
+                    continue
+                if token[0] == "symbol" and token[1] == "}":
+                    block_depth -= 1
+                    cursor += 1
+                    continue
+                if (
+                    block_depth == 1
+                    and token[0] == "identifier"
+                    and token[1] == attribute_name
+                ):
+                    if not is_token(tokens, cursor + 1, "symbol", "=") or cursor + 2 >= len(tokens):
+                        raise ValueError(
+                            f"{relative_path}:{token[2]}: {attribute_name} must have a value"
+                        )
+                    assignments.append((token[2], tokens[cursor + 2][0], tokens[cursor + 2][1]))
+                cursor += 1
+
+            if block_depth != 0:
+                raise ValueError(f"{relative_path}:{block_line}: unterminated module {module_name} block")
+            records.append((block_line, assignments))
+            index = cursor
+            continue
+
+        if tokens[index][0] == "symbol":
+            if tokens[index][1] == "{":
+                depth += 1
+            elif tokens[index][1] == "}":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError(f"{relative_path}:{tokens[index][2]}: unmatched closing brace")
+        index += 1
+
+    if depth != 0:
+        raise ValueError(f"{relative_path}: unmatched braces")
+
+    return records
+
+
 files = sorted(root.glob("*.tf"))
 modules_directory = root / "modules"
 if modules_directory.is_dir():
@@ -229,6 +298,36 @@ resources = []
 try:
     for source_file in files:
         resources.extend(parse_resource_file(source_file))
+except (OSError, ValueError) as error:
+    errors.append(str(error))
+
+try:
+    entity_module_records = parse_module_attribute(
+        root / "main.subresources.tf",
+        "entity",
+        "ignore_body_changes",
+    )
+    if len(entity_module_records) != 1:
+        errors.append(
+            "main.subresources.tf: module entity occurs "
+            f"{len(entity_module_records)} times; expected exactly 1"
+        )
+    else:
+        line, assignments = entity_module_records[0]
+        expected_forwarding = (
+            "identifier",
+            "var.ignore_body_changes.cloudhealth_healthmodels_entities",
+        )
+        if len(assignments) != 1:
+            errors.append(
+                f"main.subresources.tf:{line}: module entity has {len(assignments)} "
+                "ignore_body_changes assignments; expected exactly 1"
+            )
+        elif assignments[0][1:] != expected_forwarding:
+            errors.append(
+                f"main.subresources.tf:{assignments[0][0]}: module entity must forward "
+                "`var.ignore_body_changes.cloudhealth_healthmodels_entities`"
+            )
 except (OSError, ValueError) as error:
     errors.append(str(error))
 
@@ -253,11 +352,19 @@ for key, expected_paths in expected.items():
         continue
 
     line, assignments = records[0]
-    if len(assignments) != 1:
+    if expected_paths and len(assignments) != 1:
         errors.append(
             f"{key[0]}:{line}: azapi_resource.{key[1]} has {len(assignments)} "
             "replace_triggers_refs assignments; expected exactly 1"
         )
+        continue
+    if not expected_paths and assignments:
+        errors.append(
+            f"{key[0]}:{line}: azapi_resource.{key[1]} must omit "
+            "replace_triggers_refs because it has no replacement paths"
+        )
+        continue
+    if not expected_paths:
         continue
 
     actual_paths = assignments[0]
@@ -284,7 +391,9 @@ for error in errors:
 print(
     f"module-owned azapi_resource blocks: {len(resources)}; "
     f"replace_triggers_refs assignments: {assignment_count}; "
-    "immutable path sets: verified" if not errors else "immutable path sets: failed"
+    "immutable path sets: verified; entity ignore_body_changes forwarding: verified"
+    if not errors
+    else "immutable path sets: failed"
 )
 
 sys.exit(1 if errors else 0)
